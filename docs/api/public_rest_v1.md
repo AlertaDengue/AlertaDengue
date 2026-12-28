@@ -19,6 +19,100 @@ The JSON endpoints use the response helpers; the reduced-notification endpoint
 intentionally remains CSV. Their legacy `/api/` routes remain available, while
 `/api/internal/` stays separate and restricted.
 
+## Alert-city requests
+
+`GET /api/v1/alert-city/` returns weekly alert records for one municipality
+and one disease. It is a public read-only endpoint and does not require
+authentication.
+
+### Query parameters
+
+| Parameter | Required | Type | Description |
+| --- | --- | --- | --- |
+| `disease` | Yes | string | Disease to query; see the supported values below |
+| `geocode` | Yes | integer | IBGE municipality geocode, for example `3304557` for Rio de Janeiro |
+| `ew_start` | No | integer | First epidemiological week to include, in `YYYYWW` format |
+| `ew_end` | No | integer | Last epidemiological week to include, in `YYYYWW` format |
+
+Supported `disease` values are `dengue`, `chikungunya`, `chik` (an alias for
+`chikungunya`), and `zika`. Values are matched case-insensitively.
+
+Epidemiological weeks use the combined `YYYYWW` format: `202601` means
+epidemiological week 01 of 2026. This differs from the legacy
+`/api/alertcity` API, which takes the week and the epidemiological year as
+separate parameters (for example `ew_start=1` together with `ey_start=2026`).
+Do not pass a week-only value such as `1` to the v1 endpoint: `ew_start` and
+`ew_end` are compared directly with the stored `YYYYWW` week, so a week-only
+value does not select the intended period.
+
+Both week bounds are inclusive, and either one may be omitted. There is no
+pagination or limit parameter: omitting both bounds returns every available
+week for the municipality and disease, so prefer a bounded range. Records are
+returned in chronological order, oldest epidemiological week first. A valid
+request with no matching records — for example an unknown `geocode`, or
+`ew_start` after `ew_end` — returns HTTP 200 with an empty `data` list.
+
+### Example request
+
+The following bounded request returns dengue records for Rio de Janeiro
+(`3304557`) for epidemiological weeks 01 to 04 of 2026:
+
+```bash
+curl -G "https://info.dengue.mat.br/api/v1/alert-city/" \
+  --data-urlencode "disease=dengue" \
+  --data-urlencode "geocode=3304557" \
+  --data-urlencode "ew_start=202601" \
+  --data-urlencode "ew_end=202604"
+```
+
+### Example response
+
+A successful request returns HTTP 200 with the records in a `data` envelope:
+
+```json
+{
+  "data": [
+    {
+      "epidemiological_week_start_date": "2026-01-04T00:00:00",
+      "epidemiological_week": 202601,
+      "estimated_cases": 10.5,
+      "cases": 3,
+      "municipality_geocode": 3304557,
+      "municipality_name": "Rio de Janeiro",
+      "alert_level": 2,
+      "notifications_accumulated_year": null
+    }
+  ]
+}
+```
+
+The record above is abbreviated for readability and its values are
+illustrative; each record carries the fields listed in the response-field
+table below, with `null` for values that are not available.
+
+### Errors
+
+Missing or invalid parameters return HTTP 400 with a `detail` message and the
+`invalid_query` code. This covers a missing `disease` or `geocode`, a
+non-integer `geocode`, `ew_start`, or `ew_end`, and an unsupported `disease`
+value. For example, omitting `geocode` returns:
+
+```json
+{
+  "detail": "'geocode'",
+  "code": "invalid_query"
+}
+```
+
+An unsupported disease returns the supported values in the message:
+
+```json
+{
+  "detail": "Unsupported disease 'malaria'; supported values: dengue, chik, chikungunya, zika",
+  "code": "invalid_query"
+}
+```
+
 ## Alert-city response fields
 
 `GET /api/v1/alert-city/` returns `{"data": [...]}`. Each record includes only
