@@ -288,21 +288,28 @@ def test_stage_and_merge_persists_metrics_no_duplicates(
 
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize(
-    ("canonical_cid", "disease", "source_cid", "expected_cid"),
+    (
+        "notification_number",
+        "canonical_cid",
+        "disease",
+        "source_cid",
+        "expected_cid",
+    ),
     [
-        ("A92.0", "A92", None, "A92.0"),
-        ("A928", "A92", None, "A928"),
-        ("A90", "A90", None, "A90"),
-        (None, "A92", None, "A92"),
-        ("", "A92", None, "A92"),
-        (None, "A90", None, "A90"),
-        ("A92.0", "A92", "A928", "A928"),
-        ("A92.0", "A92", "A92", "A92"),
+        (88001, "A92.0", "A92", None, "A92.0"),
+        (88002, "A928", "A92", None, "A928"),
+        (88003, "A90", "A90", None, "A90"),
+        (88004, None, "A92", None, "A92"),
+        (88005, "", "A92", None, "A92"),
+        (88006, None, "A90", None, "A90"),
+        (88007, "A92.0", "A92", "A928", "A928"),
+        (88008, "A92.0", "A92", "A92", "A92"),
     ],
 )
 def test_stage_run_uses_canonical_cid_and_keeps_source_cid(
     tmp_path: Path,
     db_engine: Engine,
+    notification_number: int,
     canonical_cid: str | None,
     disease: str,
     source_cid: str | None,
@@ -312,7 +319,7 @@ def test_stage_run_uses_canonical_cid_and_keeps_source_cid(
     csv_path = tmp_path / "cid_fallback.csv"
     row: dict[str, Any] = {
         "ID_MUNICIP": 3304557,
-        "NU_NOTIFIC": 88001,
+        "NU_NOTIFIC": notification_number,
         "DT_NOTIFIC": "2025-01-10",
         "SEM_NOT": 202502,
         "CS_SEXO": "M",
