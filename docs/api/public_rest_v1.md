@@ -39,7 +39,7 @@ Supported `disease` values are `dengue`, `chikungunya`, `chik` (an alias for
 
 Epidemiological weeks use the combined `YYYYWW` format: `202601` means
 epidemiological week 01 of 2026. This differs from the legacy
-`/api/alertcity` API, which takes the week and the epidemiological year as
+[`/api/alertcity` API](legacy_alert_city.md), which takes the week and the epidemiological year as
 separate parameters (for example `ew_start=1` together with `ey_start=2026`).
 Do not pass a week-only value such as `1` to the v1 endpoint: `ew_start` and
 `ew_end` are compared directly with the stored `YYYYWW` week, so a week-only
@@ -158,7 +158,7 @@ source value may be returned as `null`. Physical database columns are unchanged;
 normalization occurs in the dedicated public v1 alert-city service boundary.
 That service reads the retained Municipio historical-alert tables through the
 historical-alert service and unmanaged ORM adapters. The normalized public v1
-response contract is unchanged, while legacy `/api/alertcity/` remains on its
+response contract is unchanged, while legacy `/api/alertcity` remains on its
 existing compatibility implementation. No physical database schema change was
 introduced. `notifications_accumulated_year` remains in the public v1 contract,
 but is `null` on the ORM-backed path because `notif_accum_year` is absent from
