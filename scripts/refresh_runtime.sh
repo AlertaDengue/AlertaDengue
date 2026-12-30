@@ -99,6 +99,8 @@ REFRESH MATERIALIZED VIEW public.hist_uf_zika_materialized_view;
 REFRESH MATERIALIZED VIEW public.city_count_by_uf_dengue_materialized_view;
 REFRESH MATERIALIZED VIEW public.city_count_by_uf_chikungunya_materialized_view;
 REFRESH MATERIALIZED VIEW public.city_count_by_uf_zika_materialized_view;
+REFRESH MATERIALIZED VIEW public.uf_total_view;
+REFRESH MATERIALIZED VIEW public.uf_total_chik_view;
 COMMIT;
 SQL
 
@@ -115,7 +117,43 @@ SELECT
            = :'requested_week'::integer, FALSE)
   AND
   COALESCE((SELECT MAX("SE")::integer FROM public.hist_uf_dengue_materialized_view)
-           = :'requested_week'::integer, FALSE);
+           = :'requested_week'::integer, FALSE)
+  AND
+  COALESCE((SELECT MAX("SE")::integer FROM "Municipio"."Historico_alerta_chik")
+           = :'requested_week'::integer, FALSE)
+  AND
+  COALESCE((SELECT MAX("SE")::integer FROM public.hist_uf_chik_materialized_view)
+           = :'requested_week'::integer, FALSE)
+  AND
+  COALESCE((SELECT MAX(epi_week(data)) FROM public.uf_total_view)
+           = :'requested_week'::integer, FALSE)
+  AND
+  COALESCE((SELECT MAX(epi_week(data)) FROM public.uf_total_chik_view)
+           = :'requested_week'::integer, FALSE)
+  AND
+  COALESCE(
+    (SELECT COUNT(*) FROM public.uf_total_view
+      WHERE epi_week(data) = :'requested_week'::integer)
+    =
+    (SELECT COUNT(*) FROM (
+       SELECT DISTINCT city.uf, alerta."data_iniSE"
+       FROM "Municipio"."Historico_alerta" AS alerta
+       JOIN "Dengue_global"."Municipio" AS city
+         ON alerta.municipio_geocodigo = city.geocodigo
+       WHERE alerta."SE" = :'requested_week'::integer
+     ) AS expected), FALSE)
+  AND
+  COALESCE(
+    (SELECT COUNT(*) FROM public.uf_total_chik_view
+      WHERE epi_week(data) = :'requested_week'::integer)
+    =
+    (SELECT COUNT(*) FROM (
+       SELECT DISTINCT city.uf, alerta."data_iniSE"
+       FROM "Municipio"."Historico_alerta_chik" AS alerta
+       JOIN "Dengue_global"."Municipio" AS city
+         ON alerta.municipio_geocodigo = city.geocodigo
+       WHERE alerta."SE" = :'requested_week'::integer
+     ) AS expected), FALSE);
 SQL
 )"
 [[ "$week_matches" == t ]] || fail "Database postconditions do not match requested week $week"
