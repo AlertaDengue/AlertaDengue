@@ -290,12 +290,14 @@ def test_stage_and_merge_persists_metrics_no_duplicates(
 @pytest.mark.parametrize(
     ("canonical_cid", "disease", "source_cid", "expected_cid"),
     [
-        ("A92.0", "A90", None, "A92.0"),
-        ("A928", "A90", None, "A928"),
+        ("A92.0", "A92", None, "A92.0"),
+        ("A928", "A92", None, "A928"),
         ("A90", "A90", None, "A90"),
+        (None, "A92", None, "A92"),
+        ("", "A92", None, "A92"),
         (None, "A90", None, "A90"),
-        ("", "A90", None, "A90"),
-        ("A92.0", "A90", "A90", "A90"),
+        ("A92.0", "A92", "A928", "A928"),
+        ("A92.0", "A92", "A92", "A92"),
     ],
 )
 def test_stage_run_uses_canonical_cid_and_keeps_source_cid(
@@ -306,13 +308,11 @@ def test_stage_run_uses_canonical_cid_and_keeps_source_cid(
     source_cid: str | None,
     expected_cid: str,
 ) -> None:
-    """The stage task uses canonical run metadata only as a row fallback."""
+    """Legacy A92 stays coarse, and explicit source CIDs take precedence."""
     csv_path = tmp_path / "cid_fallback.csv"
     row: dict[str, Any] = {
         "ID_MUNICIP": 3304557,
-        "NU_NOTIFIC": 88001
-        + sum(map(ord, str(canonical_cid)))
-        + sum(map(ord, str(source_cid))),
+        "NU_NOTIFIC": 88001,
         "DT_NOTIFIC": "2025-01-10",
         "SEM_NOT": 202502,
         "CS_SEXO": "M",
