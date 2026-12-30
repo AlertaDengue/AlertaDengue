@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 import hashlib
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from django.conf import settings
 from django.utils import timezone
@@ -42,11 +42,13 @@ _SINAN_TEST_COLUMNS: list[str] = [
 
 
 @pytest.fixture()
-def db_engine() -> Engine:
+def db_engine() -> Iterator[Engine]:
     """
     Return the SQLAlchemy engine configured by Django settings.
     """
-    return getattr(settings, "DB_ENGINE")
+    engine = getattr(settings, "DB_ENGINE")
+    yield engine
+    engine.dispose()
 
 
 @pytest.fixture()
@@ -282,6 +284,70 @@ def test_stage_and_merge_persists_metrics_no_duplicates(
             text('SELECT COUNT(*) FROM "Municipio"."Notificacao"')
         ).scalar_one()
     assert int(count) == 2
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    (
+        "notification_number",
+        "canonical_cid",
+        "disease",
+        "source_cid",
+        "expected_cid",
+    ),
+    [
+        (88001, "A92.0", "A92", None, "A92.0"),
+        (88002, "A928", "A92", None, "A928"),
+        (88003, "A90", "A90", None, "A90"),
+        (88004, None, "A92", None, "A92"),
+        (88005, "", "A92", None, "A92"),
+        (88006, None, "A90", None, "A90"),
+        (88007, "A92.0", "A92", "A928", "A928"),
+        (88008, "A92.0", "A92", "A92", "A92"),
+    ],
+)
+def test_stage_run_uses_canonical_cid_and_keeps_source_cid(
+    tmp_path: Path,
+    db_engine: Engine,
+    notification_number: int,
+    canonical_cid: str | None,
+    disease: str,
+    source_cid: str | None,
+    expected_cid: str,
+) -> None:
+    """Legacy A92 stays coarse, and explicit source CIDs take precedence."""
+    csv_path = tmp_path / "cid_fallback.csv"
+    row: dict[str, Any] = {
+        "ID_MUNICIP": 3304557,
+        "NU_NOTIFIC": notification_number,
+        "DT_NOTIFIC": "2025-01-10",
+        "SEM_NOT": 202502,
+        "CS_SEXO": "M",
+        "ID_AGRAVO": source_cid or "",
+    }
+    _write_sinan_csv(csv_path, [row])
+    run = _create_run(csv_path, year=2025, week=2)
+    run.disease = disease
+    run.canonical_cid10 = canonical_cid
+    run.save(update_fields=["disease", "canonical_cid10"])
+
+    sinan_stage_run.run(str(run.id))
+
+    run.refresh_from_db()
+    assert run.status == RunStatus.STAGED
+    assert run.rows_read == 1
+    assert run.rows_parsed == 1
+    assert run.rows_failed == 0
+
+    with db_engine.begin() as conn:
+        cid = conn.execute(
+            text(
+                'SELECT cid10_codigo FROM "ingestion"."sinan_stage" '
+                "WHERE run_id = :run_id"
+            ),
+            {"run_id": str(run.id)},
+        ).scalar_one()
+    assert cid == expected_cid
 
 
 @pytest.mark.django_db(transaction=True)

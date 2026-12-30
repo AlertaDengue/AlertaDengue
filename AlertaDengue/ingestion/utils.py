@@ -119,11 +119,6 @@ def fix_nu_notif(value: Union[str, None]) -> Optional[int]:
 
 
 @np.vectorize
-def fill_id_agravo(cid: str, default_cid: str) -> str:
-    return default_cid if not cid else cid
-
-
-@np.vectorize
 def convert_sem_not(val: object) -> int | None:
     if pd.isna(val):
         return None
@@ -467,7 +462,6 @@ def parse_data(df: pd.DataFrame, default_cid: str, year: int) -> pd.DataFrame:
     else:
         df["CLASSI_FIN"] = 0
 
-    df["ID_AGRAVO"] = fill_id_agravo(df["ID_AGRAVO"], default_cid)
     df["ID_AGRAVO"] = df["ID_AGRAVO"].apply(
         lambda v: normalize_cid10(v, default_cid=default_cid)
     )

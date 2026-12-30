@@ -196,7 +196,7 @@ def sinan_stage_run(run_id: str) -> None:
 
                 df, date_formats = parse_chunk_to_sinan(
                     df=df,
-                    default_cid=run.disease,
+                    default_cid=run.canonical_cid10 or run.disease,
                     year=run.delivery_year,
                     date_formats=date_formats,
                 )
