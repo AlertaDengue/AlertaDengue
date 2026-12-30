@@ -37,7 +37,9 @@ elif "postgres" in args:
         if fault == "refresh":
             sys.exit(7)
     else:
-        print("f" if fault == "week" else "t")
+        print("f" if fault in {
+            "week", "aggregate_dengue_stale", "aggregate_chik_incomplete"
+        } else "t")
 elif "collectstatic" in args:
     if fault == "collectstatic":
         sys.exit(8)
@@ -231,16 +233,18 @@ def test_success_refreshes_collects_clears_and_validates(runtime, profile):
     assert "psql -v ON_ERROR_STOP=1" in " ".join(refresh["args"])
     assert refresh["sql"].startswith("BEGIN;")
     assert refresh["sql"].endswith("COMMIT;\n")
-    assert refresh["sql"].count("REFRESH MATERIALIZED VIEW") == 6
+    assert refresh["sql"].count("REFRESH MATERIALIZED VIEW") == 8
     for view in (
-        "hist_uf_dengue",
-        "hist_uf_chik",
-        "hist_uf_zika",
-        "city_count_by_uf_dengue",
-        "city_count_by_uf_chikungunya",
-        "city_count_by_uf_zika",
+        "public.hist_uf_dengue_materialized_view",
+        "public.hist_uf_chik_materialized_view",
+        "public.hist_uf_zika_materialized_view",
+        "public.city_count_by_uf_dengue_materialized_view",
+        "public.city_count_by_uf_chikungunya_materialized_view",
+        "public.city_count_by_uf_zika_materialized_view",
+        "public.uf_total_view",
+        "public.uf_total_chik_view",
     ):
-        assert f"public.{view}_materialized_view;" in refresh["sql"]
+        assert f"REFRESH MATERIALIZED VIEW {view};" in refresh["sql"]
     assert collect["args"][-4:] == [
         "python",
         "manage.py",
@@ -250,9 +254,19 @@ def test_success_refreshes_collects_clears_and_validates(runtime, profile):
     assert "cache.clear()" in clear["args"][-1]
     assert '"Municipio"."Historico_alerta"' in weeks["sql"]
     assert "public.hist_uf_dengue_materialized_view" in weeks["sql"]
-    assert weeks["sql"].count('MAX("SE")::integer') == 2
-    assert weeks["sql"].count("= :'requested_week'::integer") == 2
-    assert weeks["sql"].count("COALESCE") == 2
+    assert weeks["sql"].count('MAX("SE")::integer') == 4
+    assert weeks["sql"].count("MAX(epi_week(data))") == 2
+    assert weeks["sql"].count("COUNT(*) FROM public.uf_total") == 2
+    assert weeks["sql"].count("COALESCE") == 8
+    for relation in (
+        '"Municipio"."Historico_alerta"',
+        '"Municipio"."Historico_alerta_chik"',
+        "public.hist_uf_dengue_materialized_view",
+        "public.hist_uf_chik_materialized_view",
+        "public.uf_total_view",
+        "public.uf_total_chik_view",
+    ):
+        assert relation in weeks["sql"]
     assert "requested_week=202638" in weeks["args"]
     assert "-c" not in weeks["args"][weeks["args"].index("-tA") :]
     assert len(hashes) == 2
@@ -286,6 +300,8 @@ def test_failed_collectstatic_does_not_invalidate_cache(runtime):
         ("collected_hash_dengue", "Collected map SHA256 mismatch"),
         ("collected_hash_chikungunya", "Collected map SHA256 mismatch"),
         ("week", "Database postconditions"),
+        ("aggregate_dengue_stale", "Database postconditions"),
+        ("aggregate_chik_incomplete", "Database postconditions"),
         ("cache", "clear Django cache"),
     ],
 )
