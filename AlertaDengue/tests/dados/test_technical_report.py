@@ -297,6 +297,11 @@ def test_products_technical_report_links_rendered_from_manifest(
             assert report.title in content
 
         assert "Relatório Técnico em Rascunho" not in content
+        assert 'href="https://zenodo.org/records/24008622"' in content
+        assert (
+            "Relatório IMDC 2026: Previsões para a temporada "
+            "2026-2027 de dengue"
+        ) in content
 
 
 def test_products_page_view_context_includes_published_reports(
