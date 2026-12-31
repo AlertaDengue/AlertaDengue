@@ -1,7 +1,5 @@
 from html.parser import HTMLParser
 from pathlib import Path
-import re
-import struct
 
 from django.template.loader import render_to_string
 from django.utils import translation
@@ -68,10 +66,9 @@ def test_home_banner_renders_localized_epidesc_slide(
 
 
 def test_home_banner_has_matching_indicators_and_slides() -> None:
+    content = render_to_string("components/home/home_banners_section.html")
     carousel = _CarouselParser()
-    carousel.feed(
-        render_to_string("components/home/home_banners_section.html")
-    )
+    carousel.feed(content)
 
     assert [
         indicator["data-slide-to"] for indicator in carousel.indicators
@@ -79,9 +76,8 @@ def test_home_banner_has_matching_indicators_and_slides() -> None:
         "0",
         "1",
         "2",
-        "3",
     ]
-    assert len(carousel.items) == 4
+    assert len(carousel.indicators) == len(carousel.items) == 3
     assert (
         sum(
             "active" in item.get("class", "").split()
@@ -97,93 +93,15 @@ def test_home_banner_has_matching_indicators_and_slides() -> None:
         )
         == 1
     )
-    assert 'data-interval="7000"' in render_to_string(
-        "components/home/home_banners_section.html"
-    )
-
-
-@pytest.mark.parametrize(
-    "language, suffix", [("pt-br", "pt"), ("en", "en"), ("es", "es")]
-)
-def test_home_banner_renders_localized_webinar_slide(
-    language: str, suffix: str
-) -> None:
-    with translation.override(language):
-        content = render_to_string("components/home/home_banners_section.html")
-
-    assert (
-        f"/static/img/home/banners/banner_dengue_2027_{suffix}.png" in content
-    )
-    assert (
-        f"/static/img/home/banners/banner_dengue_2027_mobile_{suffix}.svg"
-        in content
-    )
-    assert "https://forms.cloud.microsoft/r/8EgGB5yVR4" in content
-    expected_label = {
-        "pt-br": "Webinário: Preparação para a temporada de dengue 2027",
-        "en": "Webinar: Preparing for the 2027 dengue season",
-        "es": "Webinario: Preparación para la temporada de dengue 2027",
-    }[language]
-    assert f'aria-label="{expected_label}"' in content
-
-    asset_directory = (
-        Path(__file__).resolve().parents[2] / "static/img/home/banners"
-    )
-    image_path = asset_directory / f"banner_dengue_2027_{suffix}.png"
-    image_bytes = image_path.read_bytes()
-    assert image_bytes[:8] == b"\x89PNG\r\n\x1a\n"
-    assert struct.unpack(">II", image_bytes[16:24]) == (1280, 720)
-
-    mobile_image = (
-        asset_directory / f"banner_dengue_2027_mobile_{suffix}.svg"
-    ).read_text()
-    assert 'viewBox="0 0 390 650"' in mobile_image
-    assert "data:image/png;base64," in mobile_image
-
-    carousel = _CarouselParser()
-    carousel.feed(content)
-    webinar_link = next(
-        link
+    assert 'data-ride="carousel"' in content
+    assert 'data-interval="7000"' in content
+    assert "el-nino-banner" in content
+    assert "carousel-item--hero" in content
+    assert "carousel-item--epidesc" in content
+    assert "https://forms.cloud.microsoft/r/8EgGB5yVR4" not in content
+    assert "banner_dengue_2027" not in content
+    assert any(
+        link.get("href")
+        == "https://cran.r-project.org/web/packages/epidesc/index.html"
         for link in carousel.links
-        if link.get("href") == "https://forms.cloud.microsoft/r/8EgGB5yVR4"
-    )
-    assert webinar_link["target"] == "_blank"
-    assert webinar_link["rel"] == "noopener noreferrer"
-    assert webinar_link.get("aria-label") == expected_label
-
-
-def test_webinar_artwork_is_contained_with_backdrop_only_above_mobile() -> (
-    None
-):
-    stylesheet = (
-        Path(__file__).resolve().parents[2]
-        / "static/css/home_sections_layout.css"
-    ).read_text()
-
-    picture = re.findall(
-        r"#carouselTop \.banner-picture--webinar\s*\{([^{}]*)\}",
-        stylesheet,
-    )
-    image = re.findall(
-        r"#carouselTop \.banner-img--webinar\s*\{([^{}]*)\}",
-        stylesheet,
-    )
-    backdrop = re.findall(
-        r"#carouselTop \.banner-picture--webinar::before\s*\{([^{}]*)\}",
-        stylesheet,
-    )
-
-    assert len(picture) == len(image) == len(backdrop) == 1
-    assert "position: relative;" in picture[0]
-    assert "overflow: hidden;" in picture[0]
-    assert "object-fit: contain;" in image[0]
-    assert "max-width: 100%;" in image[0]
-    assert "max-height: 100%;" in image[0]
-    assert "z-index: 1;" in image[0]
-    assert "background-image: var(--webinar-artwork);" in backdrop[0]
-    assert "filter: blur(18px);" in backdrop[0]
-    assert re.search(
-        r"@media \(min-width: 576px\)\s*\{\s*"
-        r"#carouselTop \.banner-picture--webinar::before\s*\{",
-        stylesheet,
     )
