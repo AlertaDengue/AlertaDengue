@@ -209,15 +209,12 @@ def test_manifest_invalid_entry_raises_improperly_configured(
             download_technical_report_pdf(RequestFactory().get("/"))
 
 
-def test_home_technical_report_link_uses_download_route() -> None:
+def test_home_technical_report_link_uses_products_section() -> None:
     content = render_to_string(
         "components/home/home_functionalities_section.html"
     )
 
-    assert (
-        f'href="{reverse("dados:download_technical_report_pdf", kwargs={"report_key": "technical-report-2023"})}"'
-        in content
-    )
+    assert f'href="{reverse("dados:products")}#relatorios"' in content
 
 
 def test_home_banner_technical_report_link_uses_default_endpoint() -> None:
