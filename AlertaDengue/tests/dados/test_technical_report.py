@@ -209,15 +209,12 @@ def test_manifest_invalid_entry_raises_improperly_configured(
             download_technical_report_pdf(RequestFactory().get("/"))
 
 
-def test_home_technical_report_link_uses_download_route() -> None:
+def test_home_technical_report_link_uses_products_section() -> None:
     content = render_to_string(
         "components/home/home_functionalities_section.html"
     )
 
-    assert (
-        f'href="{reverse("dados:download_technical_report_pdf", kwargs={"report_key": "technical-report-2023"})}"'
-        in content
-    )
+    assert f'href="{reverse("dados:products")}#relatorios"' in content
 
 
 def test_home_banner_technical_report_link_uses_default_endpoint() -> None:
@@ -300,6 +297,11 @@ def test_products_technical_report_links_rendered_from_manifest(
             assert report.title in content
 
         assert "Relatório Técnico em Rascunho" not in content
+        assert 'href="https://zenodo.org/records/24008622"' in content
+        assert (
+            "Relatório IMDC 2026: Previsões para a temporada "
+            "2026-2027 de dengue"
+        ) in content
 
 
 def test_products_page_view_context_includes_published_reports(

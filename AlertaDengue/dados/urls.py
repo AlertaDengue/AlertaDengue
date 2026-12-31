@@ -72,7 +72,7 @@ urlpatterns = [
     ),
     re_path(
         r"^produtos/$",
-        cache_page(60 * 60 * 60 * 24)(ProductsPageView.as_view()),
+        ProductsPageView.as_view(),
         name="products",
     ),
     re_path(
